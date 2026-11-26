@@ -183,7 +183,7 @@
     const dir = state.stemPaths?.output_dir;
     const btn = el('btn-detect-chords');
     if (!dir || busy) return;
-    busy = true; btn.disabled = true; btn.textContent = '⏳';
+    busy = true; btn.disabled = true; btn.textContent = 'In corso…';
     btn.title = 'Riconoscimento accordi in corso… (1-2 minuti)';
     try {
       data = JSON.parse(await invoke('analyze_chords', { sessionDir: dir }));
@@ -192,7 +192,7 @@
     } catch (err) {
       alert(`Riconoscimento accordi non riuscito:\n${err.message || err}`);
     } finally {
-      busy = false; btn.disabled = false; btn.textContent = '🎶';
+      busy = false; btn.disabled = false; btn.textContent = 'Riconoscimento accordi';
       btn.title = 'Riconosci accordi';
     }
   }

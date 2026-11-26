@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StemSplitter</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="carta.css" />
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'light'}catch(e){}</script>
 </head>
 <body>
 
@@ -19,44 +21,47 @@
         <span class="dot"></span>
         <span class="label">Controllo demucs…</span>
       </div>
+      <button class="icon-btn" id="btn-settings" aria-label="Impostazioni" title="Impostazioni"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
     </div>
   </header>
 
   <!-- HOME -->
   <section id="home-section" class="home-section">
-    <div class="home-top">
-      <div class="home-actions">
-        <div class="drop-zone" id="drop-zone">
-          <div class="drop-icon">♫</div>
-          <p class="drop-title">Trascina un file audio qui</p>
-          <p class="drop-sub">oppure</p>
-          <button class="btn-primary" id="btn-open-file">Apri file audio</button>
-          <p class="drop-formats">MP3 · WAV · FLAC · M4A · OGG · AIFF · AAC</p>
-        </div>
-        <div class="yt-box" id="yt-box">
-          <div class="drop-icon">▶</div>
-          <p class="drop-title">Da YouTube</p>
-          <div class="yt-row">
-            <input type="text" id="yt-url" placeholder="Incolla il link YouTube…" spellcheck="false" autocomplete="off">
-            <button class="btn-secondary small" id="btn-yt-update" title="Aggiorna yt-dlp">Aggiorna yt-dlp</button>
-          </div>
-          <button class="btn-primary" id="btn-yt-go">Scarica e separa</button>
-          <span class="yt-status" id="yt-status"></span>
-        </div>
-      </div>
-    </div>
-    <div class="library-header">
-      <span class="library-title">Brani separati</span>
-      <div class="library-path-row">
+    <aside class="library-side">
+      <div class="library-header">
+        <span class="library-title">Brani separati</span>
         <span class="library-path" id="library-path-label">—</span>
-        <button class="btn-secondary small" id="btn-change-library">Cambia…</button>
+        <button class="btn-secondary small" id="btn-change-library">Cambia cartella</button>
       </div>
-    </div>
-    <div class="sessions-list" id="sessions-list">
-      <div class="sessions-empty" id="sessions-empty">
-        <p>Nessun brano trovato nella libreria.</p>
+      <div class="sessions-list" id="sessions-list">
+        <div class="sessions-empty" id="sessions-empty">
+          <p>Nessun brano trovato nella libreria.</p>
+        </div>
       </div>
-    </div>
+    </aside>
+    <main class="home-main">
+      <h1 class="home-title">Nuova separazione</h1>
+      <div class="tabs" role="tablist">
+        <button class="tab active" id="tab-yt" role="tab" aria-selected="true">Da YouTube</button>
+        <button class="tab" id="tab-file" role="tab" aria-selected="false">Da file</button>
+      </div>
+      <div class="panel" id="panel-yt">
+        <p class="panel-title">Incolla l’indirizzo del video</p>
+        <input type="text" id="yt-url" placeholder="https://youtube.com/watch?v=…" spellcheck="false" autocomplete="off">
+        <span class="yt-hint" id="yt-hint">Prima di scaricare ti chiederemo artista e titolo</span>
+      </div>
+      <div class="panel hidden" id="panel-file">
+        <div class="drop-zone" id="drop-zone">
+          <p class="drop-title">Trascina qui un brano</p>
+          <p class="drop-formats">MP3 · WAV · FLAC · M4A · OGG · AIFF · AAC</p>
+          <button class="btn-primary" id="btn-open-file">Scegli file</button>
+        </div>
+      </div>
+      <div class="engine-row" id="engine-row">
+        <button class="btn-primary big" id="btn-yt-go4">Separa 4 tracce</button>
+        <button class="btn-primary big" id="btn-yt-go6">Separa 6 tracce</button>
+      </div>
+    </main>
   </section>
 
   <!-- PROCESSING -->
@@ -74,41 +79,50 @@
 
   <!-- DAW -->
   <section id="daw-section" class="daw-section hidden">
-    <div class="transport-bar">
+    <div class="daw-head">
+      <button class="btn-secondary" id="btn-back-home">← Brani</button>
       <div class="file-info">
         <span class="file-name" id="transport-filename">—</span>
         <span class="file-duration" id="transport-duration">0:00</span>
-        <span class="file-duration" id="key-label"></span>
       </div>
+      <span class="key-chip" id="key-label"></span>
+    </div>
+    <div class="action-bar">
+      <button class="btn-secondary" id="btn-detect-chords">Riconoscimento accordi</button>
+      <button class="btn-secondary" id="btn-detect-sections">Riconoscimento sezioni</button>
+      <button class="btn-secondary" id="btn-loop-section">Loop sezione</button>
+      <button class="btn-secondary" id="btn-marker-add">+ Marker</button>
+      <button class="btn-secondary" id="btn-chord-toggle" aria-expanded="true">Nascondi griglia</button>
+    </div>
+    <div class="transport-bar">
       <div class="transport-controls">
-        <button class="transport-btn" id="btn-rewind" title="Torna all'inizio">⏮</button>
-        <button class="transport-btn play-btn" id="btn-play" title="Play / Pausa">▶</button>
-        <button class="transport-btn" id="btn-stop" title="Stop">⏹</button>
-        <button class="transport-btn" id="btn-reset" title="Reset tracce">↺</button>
-        <button class="transport-btn" id="btn-loop-a" title="Imposta punto A">A</button>
-        <button class="transport-btn" id="btn-loop-b" title="Imposta punto B">B</button>
-        <button class="transport-btn" id="btn-loop-toggle" title="Loop on/off" style="opacity:.5">🔁</button>
-        <button class="transport-btn" id="btn-loop-clear" title="Cancella loop">✕</button>
-        <button class="transport-btn" id="btn-marker-add" title="Aggiungi marker di sezione qui">🏷+</button>
-        <button class="transport-btn" id="btn-detect-sections" title="Rileva sezioni automaticamente">🪄</button>
-        <button class="transport-btn" id="btn-detect-chords" title="Riconosci accordi">🎶</button>
+        <button class="transport-btn" id="btn-rewind" title="Torna all'inizio" aria-label="Torna all'inizio">⏮</button>
+        <button class="transport-btn play-btn" id="btn-play" title="Play / Pausa" aria-label="Play / Pausa">▶</button>
+        <button class="transport-btn" id="btn-stop" title="Stop" aria-label="Stop">⏹</button>
+        <button class="transport-btn" id="btn-reset" title="Reset tracce" aria-label="Reset tracce">↺</button>
+        <span class="loop-group">
+          <span class="loop-label">Loop A–B</span>
+          <button class="transport-btn" id="btn-loop-a" title="Imposta punto A">A</button>
+          <button class="transport-btn" id="btn-loop-b" title="Imposta punto B">B</button>
+          <button class="transport-btn" id="btn-loop-toggle" title="Loop on/off" style="opacity:.5">Loop</button>
+          <button class="transport-btn" id="btn-loop-clear" title="Cancella loop" aria-label="Cancella loop">✕</button>
+        </span>
       </div>
       <div class="transport-right">
         <span class="time-display" id="time-current">0:00</span>
         <span class="time-sep">/</span>
         <span class="time-display" id="time-total">0:00</span>
         <div class="master-controls">
-  <label>VOL <span id="master-vol-label">100%</span>
-    <input type="range" id="master-volume" min="0" max="1.5" step="0.01" value="1">
-  </label>
-  <label>SPD <span id="master-spd-label">1.0x</span>
-    <input type="range" id="master-speed" min="0.5" max="2" step="0.05" value="1">
-  </label>
-  <label>TON <span id="master-pitch-label">0</span>
-    <input type="range" id="master-pitch" min="-12" max="12" step="1" value="0">
-  </label>
-</div>
-        <button class="btn-secondary small" id="btn-back-home">← Libreria</button>
+          <label>VOL <span id="master-vol-label">100%</span>
+            <input type="range" id="master-volume" min="0" max="1.5" step="0.01" value="1">
+          </label>
+          <label>VEL <span id="master-spd-label">1.0x</span>
+            <input type="range" id="master-speed" min="0.5" max="2" step="0.05" value="1">
+          </label>
+          <label>TONO <span id="master-pitch-label">0</span>
+            <input type="range" id="master-pitch" min="-12" max="12" step="1" value="0">
+          </label>
+        </div>
       </div>
     </div>
     <div class="timeline-wrap">
@@ -119,18 +133,37 @@
     <div class="chord-panel" id="chord-panel">
       <div class="chord-head">
         <span class="chord-now" id="chord-now">—</span>
-        <div class="chord-controls" id="chord-controls" style="display:none">
-          <label>Tempi <select id="chord-bpb"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
-          <button class="btn-secondary small" id="chord-shift-l" title="Sposta l'inizio battuta indietro di un movimento">◀ 1</button>
-          <button class="btn-secondary small" id="chord-shift-r" title="Sposta l'inizio battuta avanti di un movimento">1 ▶</button>
-          <label>Nomi <select id="chord-notation"><option value="EN">C G Am</option><option value="IT">Do Sol Lam</option></select></label>
+        <div style="display:none">
+          <div class="chord-controls" id="chord-controls" style="display:none">
+            <label>Tempi <select id="chord-bpb"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
+            <button id="chord-shift-l" type="button">◀ 1</button>
+            <button id="chord-shift-r" type="button">1 ▶</button>
+          </div>
         </div>
       </div>
-      <div class="chord-empty" id="chord-empty">Premi 🎶 per riconoscere gli accordi di questo brano.</div>
+      <div class="chord-empty" id="chord-empty">Premi “Riconoscimento accordi” per vedere gli accordi di questo brano.</div>
       <div class="chord-strip" id="chord-strip"><div class="chord-track" id="chord-track"></div></div>
     </div>
     <div class="tracks-container" id="tracks-container"></div>
   </section>
+
+  <!-- IMPOSTAZIONI -->
+  <div class="modal-overlay hidden" id="settings-modal">
+    <div class="modal settings">
+      <div class="set-head"><h3>Impostazioni</h3><button class="icon-btn" id="btn-settings-close" aria-label="Chiudi">✕</button></div>
+      <label class="set-row"><span class="set-label">Nomi degli accordi</span>
+        <select id="chord-notation"><option value="EN">C D E</option><option value="IT">Do Re Mi</option></select></label>
+      <label class="set-row"><span class="set-label">Tema</span>
+        <select id="theme-select"><option value="light">Chiaro</option><option value="dark">Scuro</option></select></label>
+      <label class="set-row"><span class="set-label">Uscita audio</span>
+        <select id="audio-output"><option value="default">Predefinita del sistema</option></select></label>
+      <p class="set-note" id="audio-output-note"></p>
+      <div class="set-row col"><span class="set-label">Download da YouTube</span>
+        <span class="set-note">Se i download da YouTube smettono di funzionare, aggiorna il componente che li gestisce.</span>
+        <button class="btn-secondary" id="btn-yt-update">Aggiorna download YouTube</button>
+        <span class="yt-status" id="yt-status"></span></div>
+    </div>
+  </div>
 
   <!-- OUTPUT DIR MODAL -->
   <div class="modal-overlay hidden" id="output-modal">
@@ -143,8 +176,8 @@
       </div>
       <div class="modal-actions">
         <button class="btn-secondary" id="btn-modal-cancel">Annulla</button>
-        <button class="btn-primary" id="btn-modal-demucs">Demucs · 4 stem</button>
-        <button class="btn-primary" id="btn-modal-roformer">BS-Roformer SW · 6 stem</button>
+        <button class="btn-primary" id="btn-modal-demucs">Separa 4 tracce</button>
+        <button class="btn-primary" id="btn-modal-roformer">Separa 6 tracce</button>
       </div>
     </div>
   </div>
@@ -179,5 +212,7 @@
   <script src="app.js"></script>
   <script src="chords.js"></script>
   <script src="youtube.js"></script>
+  <script src="audio-recovery.js"></script>
+  <script src="settings.js"></script>
 </body>
 </html>

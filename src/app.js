@@ -116,12 +116,11 @@ async function loadSessions() {
           <div class="session-name"></div>
           <div class="session-meta"></div>
         </div>
-        <button class="btn-secondary small session-open-btn">Apri →</button>
         <button class="session-del-btn" title="Elimina brano">🗑</button>
       `;
       // textContent (non innerHTML): il nome della cartella non viene mai interpretato come HTML
       item.querySelector('.session-name').textContent = session.name;
-      item.querySelector('.session-meta').textContent = `${dur} \u00A0·\u00A0 ${formatDate(session.date)}`;
+      item.querySelector('.session-meta').textContent = formatDate(session.date);
       item.addEventListener('click', () => openSession(session));
       item.querySelector('.session-del-btn').addEventListener('click', e => {
         e.stopPropagation();
@@ -308,6 +307,7 @@ async function openFile() {
 
 async function handleFileSelected(filePath) {
   state.currentFile = filePath;
+  if (window._pendingEngine) { const eng = window._pendingEngine; window._pendingEngine = null; startDemucs(eng); return; }
   // state.outputDir è già impostato dalla config — mostra solo il modal di conferma
   modalDirPath.textContent = state.outputDir;
   outputModal.classList.remove('hidden');
@@ -345,6 +345,7 @@ async function startDemucs(engine) {
 function getAudioContext() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (window._applySink) window._applySink(audioCtx);
   }
   return audioCtx;
 }
@@ -515,8 +516,10 @@ function startPlayback() {
   state.playRate = rate;
   const lp = state.loop;
   const looping = lp.on && lp.a != null && lp.b != null && lp.b > lp.a;
-  let offset = state.pauseOffset;
-  if (looping && offset >= lp.b) offset = lp.a;
+  const offset = state.pauseOffset;
+  // il loop vale solo se si parte prima della fine del loop: se ci si sposta oltre, si esce
+  const engaged = looping && offset < lp.b;
+  state.loopEngaged = engaged;
 
   // Crea source node per ogni traccia
   Object.entries(state.tracks).forEach(([key, track]) => {
@@ -529,7 +532,7 @@ function startPlayback() {
 
     const source = ctx.createBufferSource();
     source.buffer = useStretched ? track.stretched : track.buffer;
-    if (looping) { source.loop = true; source.loopStart = lp.a / rate; source.loopEnd = lp.b / rate; }
+    if (engaged) { source.loop = true; source.loopStart = lp.a / rate; source.loopEnd = lp.b / rate; }
     source.connect(track.gainNode);
     source.start(0, offset / rate);
     track.sourceNode = source;
@@ -1109,7 +1112,7 @@ function currentPos() {
   const ctx = getAudioContext();
   let e = (ctx.currentTime - state.startTime) * (state.playRate || 1);
   const lp = state.loop;
-  if (lp.on && lp.a != null && lp.b != null && lp.b > lp.a && e >= lp.b) {
+  if (state.loopEngaged && lp.on && lp.a != null && lp.b != null && lp.b > lp.a && e >= lp.b) {
     e = lp.a + ((e - lp.a) % (lp.b - lp.a));
   }
   return e;
@@ -1130,6 +1133,7 @@ function updateLoopUI() {
   $('btn-loop-a').style.opacity = a != null ? 1 : 0.6;
   $('btn-loop-b').style.opacity = b != null ? 1 : 0.6;
   $('btn-loop-toggle').style.opacity = on ? 1 : 0.5;
+  if (window._syncLoopSection) window._syncLoopSection();
   const reg = $('loop-region');
   if (!reg) return;
   if (a != null && b != null && state.duration) {
@@ -1319,7 +1323,6 @@ function openMarkerMenu(e, m, relabel = false) {
   } else {
     title(`${markerLabel(m)} · ${formatTime(m.t)}`);
     item('▶ Vai qui', () => seekToSeconds(m.t));
-    item('🔁 Loop di questa sezione', () => loopMarker(m));
     item('📍 Sposta alla posizione attuale', () => {
       m.t = state.isPlaying ? currentPos() : state.pauseOffset;
       state.markers.sort((a, b) => a.t - b.t); renderMarkers(); saveMarkers();
@@ -1340,7 +1343,7 @@ async function detectSections() {
   const btn = $('btn-detect-sections');
   const dir = state.stemPaths?.output_dir;
   if (!dir || btn.disabled) return;
-  btn.disabled = true; btn.textContent = '⏳';
+  btn.disabled = true; btn.textContent = 'In corso…';
   btn.title = 'Analisi in corso… (1-3 minuti)';
   try {
     const out = JSON.parse(await invoke('analyze_structure', { sessionDir: dir }));
@@ -1361,6 +1364,6 @@ async function detectSections() {
     btn.title = 'Rileva sezioni automaticamente';
     alert(`Rilevamento sezioni non riuscito:\n${err.message || err}`);
   } finally {
-    btn.disabled = false; btn.textContent = '🪄';
+    btn.disabled = false; btn.textContent = 'Riconoscimento sezioni';
   }
 }
