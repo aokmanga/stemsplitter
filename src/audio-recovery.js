@@ -61,7 +61,17 @@
     }
   }
 
-  btn.addEventListener('click', recover);
+  // Un solo clic: riavvia il processo audio di WebKit, poi ricrea il motore audio
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      await window._invoke('restart_audio_process');
+      await new Promise(r => setTimeout(r, 1500));
+    } catch (e) {
+      console.warn('restart_audio_process:', e);
+    }
+    await recover();
+  });
   if (audioCtx) watch(audioCtx);
   // Il contesto viene creato al primo caricamento: ricontrolla ogni secondo lo stato
   setInterval(paint, 1000);
