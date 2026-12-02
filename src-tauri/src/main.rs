@@ -565,7 +565,7 @@ fn run_analysis_script(script_name: &str, script_src: &str, session_dir: String)
     std::fs::create_dir_all(&tmp).map_err(|e| format!("Cartella temporanea: {}", e))?;
     let script = tmp.join(script_name);
     std::fs::write(&script, script_src).map_err(|e| format!("Scrittura script: {}", e))?;
-    let work = tmp.join("work");
+    let work = tmp.join(format!("work_{}", script_name.trim_end_matches(".py")));
     let _ = std::fs::remove_dir_all(&work);
 
     // ffmpeg nel PATH del processo Python (serve anche alle librerie audio)

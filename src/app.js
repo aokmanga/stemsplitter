@@ -1356,7 +1356,7 @@ async function detectSections() {
     state.markers = state.markers.filter(m => !m.auto).concat(auto).sort((a, b) => a.t - b.t);
     renderMarkers(); saveMarkers();
     btn.title = `Rileva sezioni (ultimo motore: ${out.engine})`;
-    if (out.engine !== 'allin1' && !warnedSimpleEngine) {
+    if (!String(out.engine).startsWith('allin1') && !warnedSimpleEngine) {
       warnedSimpleEngine = true;
       alert('Sezioni rilevate con il motore semplice (librosa): meno precise.\nPer risultati migliori installa All-In-One (vedi README).');
     }
