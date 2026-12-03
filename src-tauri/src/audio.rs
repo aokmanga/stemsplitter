@@ -512,6 +512,7 @@ impl Engine {
         Engine { sh: Arc::new(Shared::new()), started: Arc::new(AtomicBool::new(false)) }
     }
 
+    #[allow(dead_code)] // serve solo ai test di riproduzione senza scheda audio
     pub fn shared(&self) -> Arc<Shared> { self.sh.clone() }
 
     /// Apre l'uscita audio (una sola volta). Ritorna lo stato con il nome del dispositivo.
