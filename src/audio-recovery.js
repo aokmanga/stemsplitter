@@ -1,6 +1,7 @@
 // Pulsante di recupero audio: ricrea il motore audio senza riavviare l'app,
 // mantenendo posizione, volumi, mute/solo e riprendendo la riproduzione.
 (function () {
+  if (window._nativeAudio) return; // con il motore nativo il pulsante non serve
   const bar = document.querySelector('.transport-controls');
   if (!bar) return;
 

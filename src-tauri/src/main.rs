@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
+
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::path::{Path, PathBuf};
@@ -781,8 +783,74 @@ fn restart_audio_process() -> Result<String, String> {
     Ok(format!("Riavviati {} processi audio", target.len()))
 }
 
+// ── Motore audio nativo (src/native-audio.js) ─────────────────────
+
+#[tauri::command]
+fn audio_init(engine: tauri::State<audio::Engine>) -> Result<audio::Status, String> {
+    engine.init()
+}
+
+#[tauri::command]
+async fn audio_load(
+    engine: tauri::State<'_, audio::Engine>,
+    stems: Vec<(String, String)>,
+) -> Result<audio::LoadInfo, String> {
+    let e = tauri::State::inner(&engine).clone();
+    tauri::async_runtime::spawn_blocking(move || e.load(stems))
+        .await
+        .map_err(|e| format!("Errore interno: {}", e))?
+}
+
+#[tauri::command]
+fn audio_play(engine: tauri::State<audio::Engine>, pos: f64, loop_a: f64, loop_b: f64, loop_on: bool) {
+    engine.play(pos, loop_a, loop_b, loop_on);
+}
+
+#[tauri::command]
+fn audio_pause(engine: tauri::State<audio::Engine>) -> f64 {
+    engine.pause()
+}
+
+#[tauri::command]
+fn audio_set_gain(engine: tauri::State<audio::Engine>, name: String, gain: f32) {
+    engine.set_gain(&name, gain);
+}
+
+#[tauri::command]
+fn audio_set_master(engine: tauri::State<audio::Engine>, gain: f32) {
+    engine.set_master(gain);
+}
+
+#[tauri::command]
+async fn audio_render(
+    engine: tauri::State<'_, audio::Engine>,
+    tempo: f64,
+    pitch: i32,
+) -> Result<(), String> {
+    let e = tauri::State::inner(&engine).clone();
+    tauri::async_runtime::spawn_blocking(move || e.render(tempo, pitch))
+        .await
+        .map_err(|e| format!("Errore interno: {}", e))?
+}
+
+#[tauri::command]
+fn audio_clear_render(engine: tauri::State<audio::Engine>) {
+    engine.clear_render();
+}
+
+#[tauri::command]
+fn audio_cancel_render(engine: tauri::State<audio::Engine>) {
+    engine.cancel_render();
+}
+
+#[tauri::command]
+fn audio_status(engine: tauri::State<audio::Engine>) -> audio::Status {
+    engine.status()
+}
+
 fn main() {
     tauri::Builder::default()
+        .manage(audio::Engine::new())
         .invoke_handler(tauri::generate_handler![
             get_config,
             save_config,
@@ -802,6 +870,16 @@ fn main() {
             download_youtube,
             delete_session,
             restart_audio_process,
+            audio_init,
+            audio_load,
+            audio_play,
+            audio_pause,
+            audio_set_gain,
+            audio_set_master,
+            audio_status,
+            audio_render,
+            audio_clear_render,
+            audio_cancel_render,
         ])
         .run(tauri::generate_context!())
         .expect("Errore avvio applicazione Tauri");

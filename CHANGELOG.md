@@ -2,6 +2,20 @@
 
 Più recente in alto. Una riga per modifica.
 
+## Motore audio nativo, passo 2: velocità e tonalità (da testare)
+- `audio.rs`: SoundTouch (crate `soundtouch`, stessa libreria di soundtouchjs) calcola tempo e semitoni per tutti gli stem in parallelo; si suonano i buffer pronti, posizione sempre in tempo originale (loop A>B compreso)
+- Calcolo annullabile: se muovi di nuovo il cursore, quello vecchio si ferma; tornando a 1.00x e 0 si liberano i buffer
+- `native-audio.js`: `applySpeed` nativo (pausa, calcolo, ripresa) e orologio che tiene conto della velocità; i cursori VEL e TONO tornano attivi
+- Nuovi comandi Rust: `audio_render`, `audio_clear_render`, `audio_cancel_render`
+- Richiede libclang per compilare (su Mac c'è con gli Xcode Command Line Tools)
+
+## Motore audio nativo, passo 1 (testato)
+- Nuovo `src-tauri/src/audio.rs` (cpal + symphonia): decodifica gli stem in Rust, mix in tempo reale con volume/mute/solo per traccia, volume master, loop A>B, interpolazione cubica per qualsiasi frequenza di uscita
+- Lo stream audio si ricrea da solo se l'uscita predefinita o la sua frequenza cambiano (es. MainStage) o se dà errore: posizione, volumi e riproduzione restano
+- `src/native-audio.js`: sostituisce le funzioni audio di app.js solo se Impostazioni → Motore audio = Nativo (predefinito: Browser, invariato); il browser decodifica solo per onde e tonalità su un contesto offline
+- Con il motore nativo il pulsante 🔊 non compare e i cursori VEL e TONO sono spenti (passo 2: SoundTouch in Rust)
+- Nuovi comandi Rust: `audio_init`, `audio_load`, `audio_play`, `audio_pause`, `audio_set_gain`, `audio_set_master`, `audio_status`
+
 
 ## Griglia accordi (da testare)
 - Pulsante 🎶: `scripts/analyze_chords.py` (librosa: chroma CQT + template maj/min/7/maj7/min7 + Viterbi) sugli stem armonici; salva `chords.json` nella sessione
