@@ -64,7 +64,7 @@ prefetch() {
 for w in $WANT; do
   case "$w" in
     base) step "Installo le librerie di analisi (accordi e sezioni)"
-          pipi numpy scipy scikit-learn librosa soundfile all-in-one-infer ;;
+          pipi numpy scipy scikit-learn librosa soundfile all-in-one-infer torchaudio ;;
     4)    step "Installo il motore a 4 tracce"
           pipi demucs-mlx ;;
     6)    step "Installo il motore a 6 tracce"
