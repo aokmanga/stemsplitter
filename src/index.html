@@ -158,10 +158,38 @@
       <label class="set-row"><span class="set-label">Uscita audio</span>
         <select id="audio-output"><option value="default">Predefinita del sistema</option></select></label>
       <p class="set-note" id="audio-output-note"></p>
+      <div class="set-row col hidden" id="setup-row"><span class="set-label">Motori di separazione</span>
+        <span class="set-note">Installa o ripara i motori a 4 e 6 tracce (e le librerie per accordi e sezioni).</span>
+        <button class="btn-secondary" id="btn-setup-open">Installa o ripara i motori</button></div>
       <div class="set-row col"><span class="set-label">Download da YouTube</span>
         <span class="set-note">Se i download da YouTube smettono di funzionare, aggiorna il componente che li gestisce.</span>
         <button class="btn-secondary" id="btn-yt-update">Aggiorna download YouTube</button>
         <span class="yt-status" id="yt-status"></span></div>
+    </div>
+  </div>
+
+  <!-- PRIMO AVVIO / INSTALLAZIONE MOTORI -->
+  <div class="modal-overlay hidden" id="setup-modal">
+    <div class="modal setup-modal">
+      <h3 id="setup-title">Prepariamo StemSplitter</h3>
+      <p id="setup-intro">Per separare i brani servono i motori di intelligenza artificiale. Si scaricano una volta sola (circa 2–3 GB in tutto) e restano nell’app. Serve una connessione a internet.</p>
+      <div id="setup-choose">
+        <label class="opt"><input type="checkbox" id="setup-e4" checked>
+          <span><b>Separa 4 tracce</b><span>Voce, batteria, basso, altro. Più leggero e veloce. <em id="setup-e4-have"></em></span></span></label>
+        <label class="opt"><input type="checkbox" id="setup-e6" checked>
+          <span><b>Separa 6 tracce</b><span>Aggiunge chitarra e pianoforte. Più preciso ma più lento e pesante. <em id="setup-e6-have"></em></span></span></label>
+        <p class="set-note">Richiede un Mac con chip Apple Silicon (M1 o successivi) e almeno 8 GB di memoria.</p>
+      </div>
+      <div id="setup-progress" class="hidden">
+        <div class="progress-bar-wrap"><div class="progress-bar" id="setup-bar"></div></div>
+        <p class="setup-step" id="setup-step">Avvio…</p>
+        <p class="setup-line" id="setup-line"></p>
+      </div>
+      <pre class="setup-error hidden" id="setup-error"></pre>
+      <div class="modal-actions">
+        <button class="btn-secondary hidden" id="btn-setup-close">Chiudi</button>
+        <button class="btn-primary" id="btn-setup-go">Installa</button>
+      </div>
     </div>
   </div>
 
@@ -214,5 +242,6 @@
   <script src="youtube.js"></script>
   <script src="native-audio.js"></script>
   <script src="settings.js"></script>
+  <script src="setup.js"></script>
 </body>
 </html>

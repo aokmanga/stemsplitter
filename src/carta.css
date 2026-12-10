@@ -139,3 +139,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline:2px so
 .chord-panel { margin:8px calc(20px + var(--sb, 0px)) 0 20px; padding:8px 12px 10px; overflow:hidden; }
 .chord-head { padding:0; }
 .tracks-container { padding:0; margin:8px 20px; }
+
+/* Primo avvio / installazione motori */
+.setup-modal { max-width: 520px; display:flex; flex-direction:column; gap:14px; }
+.setup-modal .opt { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg-3); cursor:pointer; }
+.setup-modal .opt input { margin-top:4px; accent-color:var(--accent); }
+.setup-modal .opt b { display:block; color:var(--text); }
+.setup-modal .opt span span { color:var(--text-dim); font-size:13px; }
+.setup-modal #setup-choose { display:flex; flex-direction:column; gap:10px; }
+.setup-modal .progress-bar-wrap { height:8px; border-radius:4px; }
+.setup-modal .progress-bar { border-radius:4px; }
+.setup-step { font-weight:600; color:var(--text); margin-top:10px; }
+.setup-line { font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:16px; }
+.setup-error { white-space:pre-wrap; font-size:12px; color:var(--red); max-height:160px; overflow:auto; user-select:text; }

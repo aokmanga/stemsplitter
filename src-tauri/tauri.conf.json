@@ -39,6 +39,11 @@
       "active": true,
       "targets": "all",
       "identifier": "com.stemsplitter.app",
+      "externalBin": [
+        "bin/ffmpeg",
+        "bin/ffprobe",
+        "bin/yt-dlp"
+      ],
       "icon": [
         "icons/32x32.png",
         "icons/128x128.png",

@@ -94,12 +94,39 @@ fn save_config(library_path: String) -> Result<(), String> {
 
 // ── Sessions ──────────────────────────────────────────────────────
 
+/// Programma incluso nell'app (externalBin di Tauri): sta nella stessa
+/// cartella dell'eseguibile, senza il suffisso del sistema.
+fn bundled_binary(name: &str) -> Option<String> {
+    let file = if cfg!(windows) { format!("{}.exe", name) } else { name.to_string() };
+    let exe = std::env::current_exe().ok()?;
+    let p = exe.parent()?.join(file);
+    if p.exists() { Some(p.to_string_lossy().to_string()) } else { None }
+}
+
+/// Copia di yt-dlp nella cartella dati dell'app: è scrivibile, quindi si può
+/// aggiornare (dentro l'app no). Se esiste ha la precedenza su quella inclusa.
+fn user_yt_dlp() -> PathBuf {
+    let file = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+    tauri::api::path::config_dir()
+        .unwrap_or_default()
+        .join("StemSplitter/bin")
+        .join(file)
+}
+
+fn yt_dlp_path() -> Option<String> {
+    let u = user_yt_dlp();
+    if u.exists() { return Some(u.to_string_lossy().to_string()); }
+    find_binary("yt-dlp")
+}
+
 /// Cerca un eseguibile (ffmpeg, ffprobe...) nei percorsi comuni di macOS,
 /// poi nel PATH. Le app grafiche non ereditano il PATH del terminale,
 /// quindi i percorsi fissi vengono controllati per primi.
 fn find_binary(name: &str) -> Option<String> {
     let home = home_dir();
     let file = if cfg!(windows) { format!("{}.exe", name) } else { name.to_string() };
+    // 1) Programma incluso nell'app (accanto all'eseguibile): ha la precedenza
+    if let Some(p) = bundled_binary(name) { return Some(p); }
     let dirs = [
         "/opt/homebrew/bin".to_string(),
         "/usr/local/bin".to_string(),
@@ -274,9 +301,32 @@ fn find_demucs_path() -> Option<String> {
     find_tool_path(name)
 }
 
+/// Ambiente Python privato dell'app (creato da scripts/install-env.sh)
+fn env_dir() -> PathBuf {
+    tauri::api::path::config_dir()
+        .unwrap_or_default()
+        .join("StemSplitter/python")
+}
+
+/// Se il programma sta nell'ambiente privato dell'app, isola Python dalle
+/// librerie utente (~/Library/Python) e aggiunge ffmpeg incluso al PATH.
+fn prep_tool_env(cmd: &mut Command, tool: &str, ffmpeg: &str) {
+    if Path::new(tool).starts_with(env_dir()) {
+        cmd.env("PYTHONNOUSERSITE", "1");
+    }
+    let mut paths: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = Path::new(ffmpeg).parent() { paths.push(dir.to_path_buf()); }
+    if let Some(cur) = std::env::var_os("PATH") { paths.extend(std::env::split_paths(&cur)); }
+    if let Ok(np) = std::env::join_paths(paths) { cmd.env("PATH", np); }
+}
+
 fn find_tool_path(name: &str) -> Option<String> {
     let home = home_dir();
-    let file = if cfg!(windows) { format!("{}.exe", name) } else { name.to_string() };    let dirs = vec![
+    let file = if cfg!(windows) { format!("{}.exe", name) } else { name.to_string() };
+    // L'ambiente privato dell'app ha la precedenza
+    let own = env_dir().join(if cfg!(windows) { "Scripts" } else { "bin" }).join(&file);
+    if own.exists() { return Some(own.to_string_lossy().to_string()); }
+    let dirs = vec![
         "/opt/homebrew/Caskroom/miniconda/base/bin".to_string(),
         format!("{}/miniconda3/bin", home),
         format!("{}/opt/miniconda3/bin", home),
@@ -387,6 +437,7 @@ fn run_demucs_blocking(
         }
         cmd.args(&["-o", &output_dir, &input_path]);
     }
+    prep_tool_env(&mut cmd, &demucs_path, &ffmpeg_path);
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn()
         .map_err(|e| format!("Errore avvio demucs: {}", e))?;
@@ -576,10 +627,12 @@ fn run_analysis_script(script_name: &str, script_src: &str, session_dir: String)
     if let Some(cur) = std::env::var_os("PATH") { paths.extend(std::env::split_paths(&cur)); }
     let new_path = std::env::join_paths(paths).map_err(|e| e.to_string())?;
 
-    let output = Command::new(&python)
-        .arg(&script)
+    let mut pcmd = Command::new(&python);
+    pcmd.arg(&script)
         .args(&["--session", &session_dir, "--ffmpeg", &ffmpeg, "--work", &work.to_string_lossy()])
-        .env("PATH", new_path)
+        .env("PATH", new_path);
+    if Path::new(&python).starts_with(env_dir()) { pcmd.env("PYTHONNOUSERSITE", "1"); }
+    let output = pcmd
         .output()
         .map_err(|e| format!("Impossibile avviare Python: {}", e))?;
     if !output.status.success() {
@@ -588,6 +641,114 @@ fn run_analysis_script(script_name: &str, script_src: &str, session_dir: String)
         return Err(format!("Analisi fallita:\n{}", tail.join("\n")));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+// ── Primo avvio: installazione dei motori (ambiente Python privato) ──
+
+const INSTALL_ENV_SCRIPT: &str = include_str!("../../scripts/install-env.sh");
+
+#[derive(Serialize)]
+struct EnvStatus { supported: bool, e4: bool, e6: bool, base: bool, needs_setup: bool }
+
+#[derive(Clone, Serialize)]
+struct EnvProgress { kind: String, text: String }
+
+fn env_has_pkg(pkg: &str) -> bool {
+    if let Ok(rd) = std::fs::read_dir(env_dir().join("lib")) {
+        for e in rd.flatten() {
+            if e.path().join("site-packages").join(pkg).exists() { return true; }
+        }
+    }
+    false
+}
+
+/// Dice all'interfaccia se i motori ci sono (ovunque, anche fuori dall'app) e se
+/// serve la schermata di primo avvio. L'installazione guidata è solo per Mac Apple Silicon.
+#[tauri::command]
+fn env_status() -> EnvStatus {
+    let supported = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+    let e4 = find_tool_path("demucs-mlx").is_some();
+    let e6 = find_tool_path("mlx-audio-separator").is_some();
+    let base = env_has_pkg("allin1_infer") && env_has_pkg("librosa");
+    EnvStatus { supported, e4, e6, base, needs_setup: supported && !e4 && !e6 }
+}
+
+fn emit_env(window: &tauri::Window, kind: &str, text: &str) {
+    let _ = window.emit("env-progress", EnvProgress { kind: kind.to_string(), text: text.to_string() });
+}
+
+#[tauri::command]
+async fn env_install(components: Vec<String>, window: tauri::Window) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || env_install_blocking(components, window))
+        .await
+        .map_err(|e| format!("Errore interno: {}", e))?
+}
+
+fn env_install_blocking(components: Vec<String>, window: tauri::Window) -> Result<(), String> {
+    use std::io::BufRead;
+    use std::sync::{Arc, Mutex};
+
+    let tmp = std::env::temp_dir().join("stemsplitter_setup");
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("Cartella temporanea: {}", e))?;
+    let script = tmp.join("install-env.sh");
+    std::fs::write(&script, INSTALL_ENV_SCRIPT).map_err(|e| format!("Scrittura script: {}", e))?;
+
+    let mut args: Vec<String> = vec!["base".into()];
+    for c in components.iter() {
+        if c == "4" || c == "6" { args.push(c.clone()); }
+    }
+    args.push("models".into());
+
+    let ffmpeg = find_binary("ffmpeg").unwrap_or_default();
+    let mut child = Command::new("/bin/bash")
+        .arg(&script)
+        .args(&args)
+        .env("FFMPEG", &ffmpeg)
+        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Impossibile avviare l'installazione: {}", e))?;
+
+    let tail: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let mut pipes: Vec<Box<dyn Read + Send>> = Vec::new();
+    if let Some(p) = child.stdout.take() { pipes.push(Box::new(p)); }
+    if let Some(p) = child.stderr.take() { pipes.push(Box::new(p)); }
+    let mut handles = Vec::new();
+    for p in pipes {
+        let w = window.clone();
+        let t = tail.clone();
+        handles.push(std::thread::spawn(move || {
+            let mut rd = std::io::BufReader::new(p);
+            let mut buf: Vec<u8> = Vec::new();
+            loop {
+                buf.clear();
+                match rd.read_until(b'\n', &mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                let line = String::from_utf8_lossy(&buf).trim().to_string();
+                if line.is_empty() { continue; }
+                if let Some(rest) = line.strip_prefix("##STEP## ") {
+                    emit_env(&w, "step", rest);
+                } else {
+                    emit_env(&w, "line", &line);
+                    let mut g = t.lock().unwrap();
+                    g.push(line);
+                    if g.len() > 12 { g.remove(0); }
+                }
+            }
+        }));
+    }
+    let status = child.wait().map_err(|e| format!("Errore attesa installazione: {}", e))?;
+    for h in handles { let _ = h.join(); }
+    if status.success() {
+        emit_env(&window, "done", "");
+        Ok(())
+    } else {
+        let t = tail.lock().unwrap().join("\n");
+        Err(format!("Installazione non riuscita:\n{}", t))
+    }
 }
 
 #[tauri::command]
@@ -642,7 +803,7 @@ fn yt_version_of(path: &str) -> String {
 
 #[tauri::command]
 fn yt_dlp_version() -> Result<String, String> {
-    let p = find_binary("yt-dlp").ok_or("yt-dlp non trovato. Installalo con: brew install yt-dlp")?;
+    let p = yt_dlp_path().ok_or("yt-dlp non trovato.")?;
     let v = yt_version_of(&p);
     if v.is_empty() { Err("Impossibile leggere la versione di yt-dlp".into()) } else { Ok(v) }
 }
@@ -650,7 +811,19 @@ fn yt_dlp_version() -> Result<String, String> {
 #[tauri::command]
 async fn update_yt_dlp() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| -> Result<String, String> {
-        let p = find_binary("yt-dlp").ok_or("yt-dlp non trovato. Installalo con: brew install yt-dlp")?;
+        let mut p = yt_dlp_path().ok_or("yt-dlp non trovato.")?;
+        // Se è quello incluso nell'app, lavora su una copia nella cartella dati
+        if bundled_binary("yt-dlp").as_deref() == Some(p.as_str()) {
+            let u = user_yt_dlp();
+            std::fs::create_dir_all(u.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::copy(&p, &u).map_err(|e| format!("Copia di yt-dlp non riuscita: {}", e))?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&u, std::fs::Permissions::from_mode(0o755));
+            }
+            p = u.to_string_lossy().to_string();
+        }
         let before = yt_version_of(&p);
         let via_brew = p.starts_with("/opt/homebrew") || p.starts_with("/usr/local");
         let out = (if via_brew {
@@ -686,7 +859,7 @@ fn download_youtube_blocking(url: String, name: String, window: tauri::Window) -
     }
     let name = sanitize_name(&name);
     if name.is_empty() { return Err("Nome non valido".into()); }
-    let yt = find_binary("yt-dlp").ok_or("yt-dlp non trovato. Installalo con: brew install yt-dlp")?;
+    let yt = yt_dlp_path().ok_or("yt-dlp non trovato.")?;
     let ffmpeg = find_binary("ffmpeg").ok_or("ffmpeg non trovato.")?;
 
     let dir = std::env::temp_dir().join("stemsplitter-youtube");
@@ -824,6 +997,8 @@ fn main() {
             pick_audio_file,
             pick_output_dir,
             check_demucs,
+            env_status,
+            env_install,
             run_demucs,
             read_audio_file,
             get_audio_info,

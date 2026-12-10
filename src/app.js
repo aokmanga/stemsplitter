@@ -75,6 +75,7 @@ async function init() {
   listenDemucsProgress();
   await loadSessions();
   showSection('home');
+  if (window.setupGate) window.setupGate();   // primo avvio: installazione motori
 }
 
 async function loadConfig() {
