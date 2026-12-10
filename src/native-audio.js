@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
    StemSplitter — native-audio.js
    Motore audio nativo (Rust, src-tauri/src/audio.rs) al posto di Web Audio.
-   Si attiva dalle Impostazioni (Motore audio → Nativo). Con "Browser" non cambia nulla.
+   È l'unico motore audio dell'app.
 
    Come funziona: app.js continua a decodificare gli stem nel browser solo per
    onde e tonalità, ma su un contesto "offline" che non apre nessuna uscita audio.
@@ -11,24 +11,6 @@
 ═══════════════════════════════════════════════════════════════════ */
 (function () {
   const $ = id => document.getElementById(id);
-  const store = {
-    get: (k, d) => { try { return localStorage.getItem(k) || d; } catch (_) { return d; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} }
-  };
-  const engine = store.get('audioEngine', 'browser');
-
-  // ── Scelta del motore (Impostazioni) ──
-  const sel = $('audio-engine');
-  if (sel) {
-    sel.value = engine;
-    sel.addEventListener('change', () => {
-      store.set('audioEngine', sel.value);
-      location.reload(); // si ricarica la finestra: si torna alla schermata dei brani
-    });
-  }
-  if (engine !== 'native') return;
-
-  window._nativeAudio = true;
   const invoke = window._invoke;
   const nat = { base: 0, t0: 0, playing: false };
 
@@ -173,13 +155,11 @@
   const sink = $('audio-output');
   if (sink) sink.disabled = true;
 
-  // ── Avvio dell'uscita audio; se non parte si torna al motore Browser ──
+  // ── Avvio dell'uscita audio ──
   invoke('audio_init').then(s => {
     const note = $('audio-output-note');
     if (note) note.textContent = `Motore nativo attivo: segue l’uscita predefinita del sistema (${s.device}, ${s.rate} Hz).`;
   }, err => {
-    store.set('audioEngine', 'browser');
-    alert(`Il motore audio nativo non è partito:\n${err.message || err}\n\nTorno al motore Browser.`);
-    location.reload();
+    alert(`Il motore audio non è partito:\n${err.message || err}`);
   });
 })();

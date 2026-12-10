@@ -749,40 +749,6 @@ fn download_youtube_blocking(url: String, name: String, window: tauri::Window) -
 }
 
 
-#[tauri::command]
-fn restart_audio_process() -> Result<String, String> {
-    // Riavvia il processo "Graphics and Media" di WebKit (quello che si blocca
-    // quando cambia l'uscita audio). Preferisce quello dell'app; se non lo
-    // distingue, riavvia tutti i processi GPU WebKit (si riprendono da soli).
-    let out = Command::new("pgrep")
-        .args(["-f", "com.apple.WebKit.GPU"])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let pids: Vec<String> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
-    if pids.is_empty() {
-        return Err("Processo audio WebKit non trovato".into());
-    }
-    let mine: Vec<&String> = pids
-        .iter()
-        .filter(|p| {
-            Command::new("ps")
-                .args(["-p", p.as_str(), "-o", "command="])
-                .output()
-                .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains("stemsplitter"))
-                .unwrap_or(false)
-        })
-        .collect();
-    let target: Vec<&String> = if mine.is_empty() { pids.iter().collect() } else { mine };
-    for p in &target {
-        let _ = Command::new("kill").arg(p.as_str()).status();
-    }
-    Ok(format!("Riavviati {} processi audio", target.len()))
-}
-
 // ── Motore audio nativo (src/native-audio.js) ─────────────────────
 
 #[tauri::command]
@@ -869,7 +835,6 @@ fn main() {
             update_yt_dlp,
             download_youtube,
             delete_session,
-            restart_audio_process,
             audio_init,
             audio_load,
             audio_play,

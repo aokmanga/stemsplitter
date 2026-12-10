@@ -2,6 +2,10 @@
 
 Più recente in alto. Una riga per modifica.
 
+## Tolto il vecchio motore audio
+- Il motore nativo (Rust) è l'unico: via il selettore Browser/Nativo, il pulsante 🔊 (`audio-recovery.js`) e il comando Rust `restart_audio_process`
+- Via anche il calcolo di velocità/tonalità nel browser: `worker.js`, `worker-bundle.js`, dipendenza `soundtouchjs`; `bundle.js` rigenerato con esbuild
+
 ## Motore audio nativo, passo 2: velocità e tonalità (da testare)
 - `audio.rs`: SoundTouch (crate `soundtouch`, stessa libreria di soundtouchjs) calcola tempo e semitoni per tutti gli stem in parallelo; si suonano i buffer pronti, posizione sempre in tempo originale (loop A>B compreso)
 - Calcolo annullabile: se muovi di nuovo il cursore, quello vecchio si ferma; tornando a 1.00x e 0 si liberano i buffer
