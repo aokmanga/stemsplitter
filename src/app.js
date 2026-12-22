@@ -129,11 +129,36 @@ async function loadSessions() {
       });
       list.appendChild(item);
     });
+    filterSessions();
   } catch(e) {
     console.error('loadSessions error:', e);
     if (empty) { empty.style.display = 'flex'; empty.querySelector('p').textContent = 'Errore lettura libreria.'; }
   }
 }
+
+// ── Ricerca nella libreria ────────────────────────────────────────
+// Ignora maiuscole e accenti; le parole possono essere in qualsiasi ordine.
+function normalizeText(t) {
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function filterSessions() {
+  const words = normalizeText($('library-search').value).split(/\s+/).filter(Boolean);
+  const items = [...document.querySelectorAll('#sessions-list .session-item')];
+  let shown = 0;
+  items.forEach(item => {
+    const name = normalizeText(item.querySelector('.session-name').textContent);
+    const match = words.every(w => name.includes(w));
+    item.style.display = match ? '' : 'none';
+    if (match) shown++;
+  });
+  $('sessions-noresult').classList.toggle('hidden', !(items.length && !shown));
+}
+
+$('library-search').addEventListener('input', filterSessions);
+$('library-search').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.value = ''; filterSessions(); }
+});
 
 // ── Elimina sessione ──────────────────────────────────────────────
 let pendingDelete = null;

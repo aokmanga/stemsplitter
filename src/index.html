@@ -33,7 +33,11 @@
         <span class="library-path" id="library-path-label">—</span>
         <button class="btn-secondary small" id="btn-change-library">Cambia cartella</button>
       </div>
+      <div class="library-search">
+        <input type="search" id="library-search" placeholder="Cerca un brano…" aria-label="Cerca tra i brani separati" spellcheck="false" autocomplete="off">
+      </div>
       <div class="sessions-list" id="sessions-list">
+        <p class="sessions-empty hidden" id="sessions-noresult">Nessun brano corrisponde.</p>
         <div class="sessions-empty" id="sessions-empty">
           <p>Nessun brano trovato nella libreria.</p>
         </div>
